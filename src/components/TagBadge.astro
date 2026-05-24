@@ -1,0 +1,16 @@
+---
+interface Props {
+  tag: string;
+  href?: string;
+}
+
+const { tag, href } = Astro.props;
+const url = href ?? `/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`;
+---
+
+<a
+  href={url}
+  class="inline-block px-2.5 py-0.5 text-xs font-medium rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/20 hover:bg-blue-500/20 transition-colors"
+>
+  #{tag}
+</a>

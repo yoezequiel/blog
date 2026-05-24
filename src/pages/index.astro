@@ -1,0 +1,69 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostCard from '../components/PostCard.astro';
+
+const allPosts = await getCollection('posts', ({ data }) => !data.draft);
+const posts = allPosts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+const tags = [...new Set(posts.flatMap((p) => p.data.tags))];
+---
+
+<BaseLayout title="Blog">
+  <section class="max-w-4xl mx-auto px-4 py-14 sm:py-20">
+    <div class="mb-14">
+      <div class="inline-flex items-center gap-2 bg-gray-800/50 border border-gray-700 rounded-full px-4 py-1.5 text-sm text-gray-400 mb-6">
+        <span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
+        Desarrollador Full-Stack · Remoto
+      </div>
+
+      <h1 class="text-4xl sm:text-5xl md:text-6xl font-bold mb-5 leading-tight">
+        <span class="text-white">Hola, soy </span>
+        <span class="bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">Ezequiel</span>
+      </h1>
+
+      <p class="text-lg sm:text-xl text-gray-400 max-w-2xl leading-relaxed">
+        Escribo sobre desarrollo de software, tecnología, y lo que aprendo construyendo productos reales.
+        Full-Stack dev, fundador de <a href="https://crobf.tech" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline">CROBF</a>.
+      </p>
+    </div>
+
+    {
+      tags.length > 0 && (
+        <div class="flex flex-wrap gap-2 mb-10">
+          {tags.map((tag) => (
+            <a
+              href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`}
+              class="px-3 py-1 text-sm rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:border-gray-600 transition-colors"
+            >
+              #{tag}
+            </a>
+          ))}
+        </div>
+      )
+    }
+
+    {
+      posts.length === 0 ? (
+        <div class="text-center py-20 text-gray-500">
+          <p class="text-xl font-medium mb-2">Próximamente...</p>
+          <p class="text-sm">Los posts están en camino.</p>
+        </div>
+      ) : (
+        <div class="grid sm:grid-cols-2 gap-6">
+          {posts.map((post) => (
+            <PostCard
+              slug={post.id}
+              title={post.data.title}
+              description={post.data.description}
+              pubDate={post.data.pubDate}
+              tags={post.data.tags}
+              cover={post.data.cover}
+              coverAlt={post.data.coverAlt}
+            />
+          ))}
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>

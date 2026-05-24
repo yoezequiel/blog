@@ -1,0 +1,65 @@
+---
+/**
+ * BlogImage — componente de imagen para posts MDX
+ *
+ * MODO 1 — Automático (no requiere import)
+ * Cualquier imagen con sintaxis Markdown se renderiza con este componente:
+ *
+ *   ![Descripción de la imagen](/images/foto.png)
+ *
+ * MODO 2 — Explícito con caption personalizado
+ * Importar manualmente para controlar el caption:
+ *
+ *   import BlogImage from '../../components/mdx/BlogImage.astro';
+ *
+ *   <BlogImage
+ *     src="/images/foto.png"
+ *     alt="Texto alternativo (requerido)"
+ *     caption="Caption que aparece debajo — si se omite, usa el alt"
+ *     width={800}
+ *     height={450}
+ *   />
+ *
+ * Props:
+ *   src      (string, requerido)  — ruta relativa a /public o URL externa
+ *   alt      (string, requerido)  — descripción para accesibilidad
+ *   caption  (string, opcional)   — texto debajo de la imagen; usa alt si se omite
+ *   width    (number, opcional)   — ancho en px
+ *   height   (number, opcional)   — alto en px
+ *   class    (string, opcional)   — clases CSS adicionales para el <img>
+ *
+ * Nota: las imágenes locales van en /public/images/ y se referencian como /images/nombre.png
+ */
+
+interface Props {
+  src: string;
+  alt: string;
+  caption?: string;
+  width?: number | string;
+  height?: number | string;
+  class?: string;
+}
+
+const { src, alt, caption, width, height, class: className } = Astro.props;
+---
+
+<figure class="my-8 not-prose">
+  <div class="rounded-xl overflow-hidden border border-gray-800 bg-gray-900">
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      loading="lazy"
+      decoding="async"
+      class:list={["w-full h-auto", className]}
+    />
+  </div>
+  {
+    (caption ?? alt) && (
+      <figcaption class="mt-2 text-center text-sm text-gray-500 italic">
+        {caption ?? alt}
+      </figcaption>
+    )
+  }
+</figure>

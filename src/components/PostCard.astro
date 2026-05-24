@@ -1,0 +1,68 @@
+---
+import TagBadge from './TagBadge.astro';
+
+interface Props {
+  slug: string;
+  title: string;
+  description: string;
+  pubDate: Date;
+  tags?: string[];
+  cover?: string;
+  coverAlt?: string;
+}
+
+const { slug, title, description, pubDate, tags = [], cover, coverAlt } = Astro.props;
+
+const formattedDate = pubDate.toLocaleDateString('es-AR', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+---
+
+<article class="group bg-gray-900/50 border border-gray-800 rounded-xl overflow-hidden hover:border-blue-500/40 transition-all duration-300 hover:shadow-lg hover:shadow-blue-500/5">
+  {
+    cover && (
+      <a href={`/blog/${slug}`} class="block overflow-hidden">
+        <img
+          src={cover}
+          alt={coverAlt ?? title}
+          transition:name={`cover-${slug}`}
+          class="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500"
+        />
+      </a>
+    )
+  }
+
+  <div class="p-5 sm:p-6">
+    {
+      tags.length > 0 && (
+        <div class="flex flex-wrap gap-1.5 mb-3">
+          {tags.map((tag) => <TagBadge tag={tag} />)}
+        </div>
+      )
+    }
+
+    <h2 class="text-lg sm:text-xl font-bold text-white mb-2 leading-snug group-hover:text-blue-300 transition-colors">
+      <a href={`/blog/${slug}`}>{title}</a>
+    </h2>
+
+    <p class="text-gray-400 text-sm leading-relaxed mb-4 line-clamp-2">{description}</p>
+
+    <div class="flex items-center justify-between">
+      <time class="text-xs text-gray-500" datetime={pubDate.toISOString()}>
+        {formattedDate}
+      </time>
+
+      <a
+        href={`/blog/${slug}`}
+        class="text-sm text-blue-400 font-medium hover:text-blue-300 transition-colors flex items-center gap-1 group/link"
+      >
+        Leer más
+        <svg class="w-4 h-4 group-hover/link:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+        </svg>
+      </a>
+    </div>
+  </div>
+</article>
