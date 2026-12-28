@@ -12,7 +12,8 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+const words = (post.body ?? '').split(/\s+/).filter(Boolean).length;
 ---
 
 <PostLayout
@@ -24,6 +25,8 @@ const { Content } = await render(post);
   cover={post.data.cover}
   coverAlt={post.data.coverAlt}
   slug={post.id}
+  words={words}
+  headings={headings}
 >
   <Content components={{ img: BlogImage }} />
 </PostLayout>

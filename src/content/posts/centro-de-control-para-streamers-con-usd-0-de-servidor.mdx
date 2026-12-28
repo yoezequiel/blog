@@ -1,0 +1,81 @@
+---
+title: "Un centro de control para streamers con USD 0 de servidor"
+description: "Cómo está construido Chasqui: un panel para Twitch y Kick que corre entero en el plan gratuito de Cloudflare, y las cosas que la documentación no me avisó."
+pubDate: 2026-12-28
+tags: ["cloudflare", "typescript", "streaming", "arquitectura"]
+cover: /images/chasqui-panel.webp
+coverAlt: Panel de Chasqui con los controles del directo y el chat unificado, con datos de ejemplo
+---
+
+Si hacés directos en Twitch y en Kick a la vez, terminás con una pestaña para cada panel, otra para las alertas, otra para el bot, otra para la música y dos chats que tenés que mirar por separado. Y alguien, en alguno de los dos, se queda sin respuesta.
+
+[Chasqui](https://chasqui.yoezequiel.dev) junta todo eso en una sola pantalla: alertas y overlays para OBS, chat unificado, bot de comandos, música por pedidos y estadísticas. El backend entero corre en el **plan gratuito de Cloudflare**. En este artículo cuento cómo está armado, qué me salió mal y qué falta.
+
+## Por qué no usé un servidor
+
+La opción clásica era un VPS con Node, una base de datos, un proceso para los WebSockets y un Nginx adelante. Funciona, pero se paga todos los meses y hay que cuidarlo, tengas cien usuarios o ninguno.
+
+Para un proyecto que recién empieza preferí esto:
+
+| Pieza | Qué hace |
+| --- | --- |
+| Un Worker con Hono | API, webhooks, OAuth y archivos estáticos |
+| Durable Objects con SQLite | Guardan los datos y mantienen los WebSockets |
+| Static Assets | Landing, panel y overlays |
+
+Como todo sale del mismo Worker, la landing, el panel, los overlays y la API comparten origen. No hay CORS que configurar y la cookie de sesión puede ser `SameSite=Lax`, sin trucos.
+
+## Un espacio aislado por streamer
+
+```text
+Kick (webhook)   ─┐                                ┌─► Overlays en OBS
+Twitch (webhook) ─┼─► Worker ─► Directory ─► Hub ──┤
+Panel (login)    ─┘            (cuenta → Hub)      └─► Panel en vivo
+```
+
+Cada streamer tiene su propio **Hub**: un Durable Object con su configuración, sus tokens cifrados, sus comandos, su cola de música y sus estadísticas. Un **Directory** global solo sabe qué cuenta de Twitch o Kick corresponde a qué Hub.
+
+La ventaja es que el aislamiento no depende de que yo me acuerde de poner un `WHERE user_id = ?` en cada consulta: los datos de un canal están, literalmente, en otra base.
+
+## Los WebSockets y el OBS que se duerme
+
+Los overlays reciben las alertas por WebSocket, con la API de hibernación de Cloudflare: la conexión sigue abierta aunque el objeto se suspenda.
+
+Hay un caso que el protocolo no resuelve. Cuando la computadora se suspende o cambia de red, el navegador de OBS puede quedarse con un socket medio abierto: cree que está conectado y no le llega nada. Por eso los overlays mandan un `ping` propio cada 30 segundos y, si pasan 75 sin respuesta, cierran y reconectan. Con esto el objeto se mantiene despierto mientras hay clientes, algo aceptable porque solo ocurre durante el directo.
+
+## Lo que más guerra dio: Kick
+
+Twitch tiene una documentación madura. Con Kick tuve que verificar varias cosas contra producción:
+
+- **PKCE es obligatorio.** Sin `code_challenge`, la autorización no muestra un error claro: el navegador termina en “No webpage was found”.
+- **La clave pública llega envuelta en JSON.** Para verificar los webhooks hay que extraer `data.public_key`. Si guardás la respuesta entera como si fuera la clave, rechazás **todos** los eventos con un 403.
+- **`client_credentials` no acepta `scope`.** Si lo mandás, responde 400. Eso rompía la suscripción al chat, y el síntoma era rarísimo: el bot contestaba en Twitch y en Kick no.
+- **Escribir como bot daba 404.** Los mensajes salen con la cuenta del propio canal.
+
+Ninguno de estos fallos se ve leyendo el código. Se ven cuando conectás una cuenta real.
+
+## El cupo gratuito se cuenta en filas leídas
+
+Este es el detalle que más me cambió la forma de pensar las consultas. El plan gratuito permite 5 millones de **filas leídas** por día, y cuenta las filas que SQLite **recorre**, no las que devuelve. Una consulta que barre una tabla entera mil veces gasta mil veces su tamaño, aunque devuelva veinte resultados.
+
+Tres caminos estaban multiplicando las lecturas:
+
+1. Un ranking de chat que se recalculaba cada 1,5 segundos sin índice.
+2. Las metas, que leían 30 días de eventos en cada alerta.
+3. El panel, que pedía el estado completo cada minuto solo para saber cuántos mensajes había.
+
+La solución fue la de siempre, pero con un motivo nuevo: **índices**, consultas acotadas a la sesión en curso, caché de 30 segundos y endpoints chicos para preguntas chicas. (El ranking, además, terminé sacándolo.)
+
+## Música con 100 búsquedas por día
+
+La API de YouTube tiene un límite aparte de 100 búsquedas diarias. Para no quemarlo, las búsquedas se guardan 24 horas. El reproductor vive en el overlay: un iframe de 2×2 píxeles, invisible, que solo manda audio a OBS.
+
+## Lo que el plan gratuito no me regaló
+
+Gratis no significa sin concesiones. Hoy, **los mensajes automáticos del bot solo salen mientras el panel está abierto**, porque es el panel el que dispara el envío cada minuto. Durante un directo suele estarlo, pero es una limitación y la quiero resolver.
+
+Y hay cosas que todavía tengo que probar con gente real, como dos streamers usando el sistema al mismo tiempo.
+
+## Si hacés directos
+
+Chasqui tiene un plan gratuito para empezar. Entrá con tu cuenta de Twitch o Kick en [chasqui.yoezequiel.dev](https://chasqui.yoezequiel.dev), probalo y contame qué le falta.

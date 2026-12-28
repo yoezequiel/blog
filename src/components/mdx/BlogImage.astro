@@ -43,23 +43,7 @@ interface Props {
 const { src, alt, caption, width, height, class: className } = Astro.props;
 ---
 
-<figure class="my-8 not-prose">
-  <div class="rounded-xl overflow-hidden border border-gray-800 bg-gray-900">
-    <img
-      src={src}
-      alt={alt}
-      width={width}
-      height={height}
-      loading="lazy"
-      decoding="async"
-      class:list={["w-full h-auto", className]}
-    />
-  </div>
-  {
-    (caption ?? alt) && (
-      <figcaption class="mt-2 text-center text-sm text-gray-500 italic">
-        {caption ?? alt}
-      </figcaption>
-    )
-  }
+<figure>
+  <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" class={className} />
+  {(caption ?? alt) && <figcaption>{caption ?? alt}</figcaption>}
 </figure>
